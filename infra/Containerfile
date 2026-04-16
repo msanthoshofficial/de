@@ -1,0 +1,10 @@
+from registry.hub.docker.com/library/postgres:16
+
+# Install the pg_cron extension
+RUN apt-get update && \
+    apt-get install -y postgresql-16-cron && \
+    rm -rf /var/lib/apt/lists/*
+
+# Add a script to append configuration to postgresql.conf automatically
+RUN echo "shared_preload_libraries = 'pg_cron'" >> /usr/share/postgresql/postgresql.conf.sample && \
+    echo "cron.database_name = 'casm'" >> /usr/share/postgresql/postgresql.conf.sample

@@ -1,0 +1,90 @@
+-- ============================================================
+-- Migration 006: pg_cron Scheduled Jobs
+-- Requires: CREATE EXTENSION pg_cron;
+-- Run these ONLY after pg_cron extension is installed.
+-- ============================================================
+
+-- Enable pg_cron (must be done by superuser)
+-- Uncomment if not already enabled:
+-- CREATE EXTENSION IF NOT EXISTS pg_cron;
+
+-- ============================================================
+-- JOB 1: End-of-Day Snapshot
+-- Runs at 00:05 UTC daily (5 minutes after midnight)
+-- Creates snapshot for the PREVIOUS day
+-- ============================================================
+-- SELECT cron.schedule(
+--     'eod_snapshot',
+--     '5 0 * * *',
+--     $$
+--     DO $body$
+--     BEGIN
+--         SET TRANSACTION ISOLATION LEVEL REPEATABLE READ;
+--         PERFORM execute_daily_snapshot(CURRENT_DATE - 1);
+--     END $body$;
+--     $$
+-- );
+
+-- ============================================================
+-- JOB 2: Materialized View Refresh
+-- Runs every 15 minutes (or triggered after ingestion)
+-- ============================================================
+-- SELECT cron.schedule(
+--     'refresh_views',
+--     '*/15 * * * *',
+--     $$SELECT * FROM refresh_live_views()$$
+-- );
+
+-- ============================================================
+-- JOB 3: Forward Partition Creation
+-- Runs on the 1st of each month at 01:00 UTC
+-- Creates partitions for 3 months ahead
+-- ============================================================
+-- SELECT cron.schedule(
+--     'create_partitions',
+--     '0 1 1 * *',
+--     $$SELECT ensure_future_partitions(3)$$
+-- );
+
+-- ============================================================
+-- JOB 4: Old Partition Cleanup
+-- Runs weekly on Sunday at 03:00 UTC
+-- Drops partitions older than 30 days
+-- ============================================================
+-- SELECT cron.schedule(
+--     'drop_old_partitions',
+--     '0 3 * * 0',
+--     $$SELECT * FROM drop_old_snapshot_partitions(30)$$
+-- );
+
+-- ============================================================
+-- JOB 5: Targeted VACUUM ANALYZE
+-- Runs daily at 04:00 UTC on domain tables
+-- ============================================================
+-- SELECT cron.schedule(
+--     'vacuum_domains',
+--     '0 4 * * *',
+--     $$
+--     VACUUM ANALYZE domain_av;
+--     VACUUM ANALYZE domain_patch;
+--     VACUUM ANALYZE domain_edr;
+--     VACUUM ANALYZE domain_encryption;
+--     VACUUM ANALYZE domain_vulnerability;
+--     VACUUM ANALYZE daily_asset_snapshots;
+--     $$
+-- );
+
+-- ============================================================
+-- NOTE: All jobs are commented out by default.
+-- Uncomment and run individually after verifying pg_cron is
+-- installed and the migration functions exist.
+-- 
+-- To list scheduled jobs:
+--   SELECT * FROM cron.job;
+--
+-- To see job run history:
+--   SELECT * FROM cron.job_run_details ORDER BY start_time DESC LIMIT 20;
+--
+-- To unschedule a job:
+--   SELECT cron.unschedule('eod_snapshot');
+-- ============================================================

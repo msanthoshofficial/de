@@ -1,0 +1,41 @@
+-- ============================================================
+-- Migration 006 V3: pg_cron Async Schedules
+-- ============================================================
+
+-- ============================================================
+-- JOB 1: Decoupled Archive Engine Snapshot
+-- Runs exactly at 23:59:00 UTC daily.
+-- Freezes current moving databases precisely using REPEATABLE READ.
+-- ============================================================
+-- SELECT cron.schedule(
+--     'async_eod_archive',
+--     '59 23 * * *',
+--     $$
+--     DO $body$
+--     BEGIN
+--         SET TRANSACTION ISOLATION LEVEL REPEATABLE READ;
+--         PERFORM execute_time_decoupled_snapshot();
+--     END $body$;
+--     $$
+-- );
+
+-- ============================================================
+-- JOB 2: Forward Partition Creation
+-- Runs on the 1st of each month at 01:00 UTC
+-- Creates partitions for 3 months ahead
+-- ============================================================
+-- SELECT cron.schedule(
+--     'create_partitions',
+--     '0 1 1 * *',
+--     $$SELECT ensure_future_partitions(3)$$
+-- );
+
+-- ============================================================
+-- JOB 3: Old Partition Cleanup (30 Days Limit)
+-- Runs weekly on Sunday at 03:00 UTC
+-- ============================================================
+-- SELECT cron.schedule(
+--     'drop_old_partitions_30',
+--     '0 3 * * 0',
+--     $$SELECT drop_old_snapshot_partitions(30)$$
+-- );

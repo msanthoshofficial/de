@@ -1,0 +1,45 @@
+version: '3.8'
+
+services:
+  casm-db:
+    build:
+      context: .
+      dockerfile: Containerfile
+    container_name: casm-postgres
+    environment:
+      POSTGRES_USER: admin
+      POSTGRES_PASSWORD: supersecretpassword
+      POSTGRES_DB: casm
+    ports:
+      - "5432:5432"
+    volumes:
+      - casm-data:/var/lib/postgresql/data
+      # Maps local migrations so they automatically initialize on the first boot
+      - ../migrations:/docker-entrypoint-initdb.d/
+    networks:
+      - casm-net
+    command: postgres -c "shared_preload_libraries=pg_cron" -c "cron.database_name=casm"
+
+  pgbouncer:
+    image: edoburu/pgbouncer:latest
+    container_name: casm-pgbouncer
+    environment:
+      DB_HOST: casm-db
+      DB_USER: admin
+      DB_PASSWORD: supersecretpassword
+      DB_NAME: casm
+      POOL_MODE: transaction
+      MAX_CLIENT_CONN: 500
+      DEFAULT_POOL_SIZE: 50
+    ports:
+      - "6432:5432"
+    depends_on:
+      - casm-db
+    networks:
+      - casm-net
+
+volumes:
+  casm-data:
+
+networks:
+  casm-net:
